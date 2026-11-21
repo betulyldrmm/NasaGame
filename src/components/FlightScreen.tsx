@@ -66,7 +66,7 @@ import { CONQUERABLE_BODIES, playerPadAngle, playerPassiveIncomePerMin } from '.
 import { BODIES, type BodyId, gameDate, solarFlux } from '../nasa/bodies'
 import DroneWindow from './DroneWindow'
 import FleetWindow from './FleetWindow'
-import { aimInfoFromScreen, clampCamPan, createView, type FlightFrame, type MapFrame, pickPart, pickVesselFlight, renderFlight, renderMap, resetViewCache } from '../render/renderer'
+import { aimInfoFromScreen, clampCamPan, createView, type FlightFrame, type MapFrame, pickPart, pickVesselFlight, renderFlight, renderMap, resetViewCache, lootRadarHit } from '../render/renderer'
 import PartIcon from './PartIcon'
 import PlanetGridPanel from './ColonyPanel'
 
@@ -1028,6 +1028,7 @@ export default function FlightScreen({ onBuilder }: Props) {
         // Arcade: hareket/ateş/boost döngüde okunur; burada yalnızca E (kargoyu bırak) ve silah seçimi.
         if (k === 'e' && v) runCommand({ type: 'jettisonCargo', vesselId: v.id })
         if (k === 'x') arcadeBrake.current = !arcadeBrake.current
+        if (k === 'm') viewRef.current.arenaMap = !viewRef.current.arenaMap
         if (!(k >= '1' && k <= '9')) return
       }
       if (k >= '1' && k <= '9') {
@@ -1320,6 +1321,15 @@ export default function FlightScreen({ onBuilder }: Props) {
   }
   const onDown = (e: React.MouseEvent) => {
     pointerRef.current = { x: e.clientX, y: e.clientY }
+    // Yağma modu: radara tıklayınca arena haritası açılır; harita açıkken herhangi bir tık kapatır.
+    if (e.button === 0 && isLootMode(getActiveSim().gs)) {
+      const v = viewRef.current
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+      if (v.arenaMap || lootRadarHit(v, e.clientX - r.left, e.clientY - r.top)) {
+        v.arenaMap = !v.arenaMap
+        return
+      }
+    }
     const armed = !viewRef.current.map && hasArmedVessel()
     const useLeftFire = armed && leftClickFireRef.current
     if (e.button === 0 && useLeftFire) {

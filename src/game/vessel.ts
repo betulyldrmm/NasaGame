@@ -70,6 +70,48 @@ export function canPlace(parts: PartInst[], def: PartDef, x: number, y: number):
   return true
 }
 
+/**
+ * Motorun egzoz ve yan boşluğu: motorun soluna, sağına ve altına parça konamaz.
+ * (x,y)'ye `def` konunca bu kural bozulur mu? Hem yeni parçanın bir motorun boşluğuna girmesini
+ * hem de yeni motorun boşluğunda zaten parça olmasını kontrol eder.
+ */
+export function engineClearanceOk(parts: PartInst[], def: PartDef, x: number, y: number): boolean {
+  const blockedBy = (ex: number, ey: number, ew: number, eh: number) => {
+    const cells: string[] = []
+    for (let dy = 0; dy < eh; dy += 1) {
+      cells.push(`${ex - 1},${ey + dy}`)
+      cells.push(`${ex + ew},${ey + dy}`)
+    }
+    for (let dx = 0; dx < ew; dx += 1) cells.push(`${ex + dx},${ey + eh}`)
+    return new Set(cells)
+  }
+  const mine = new Set<string>()
+  for (let dx = 0; dx < def.w; dx += 1) for (let dy = 0; dy < def.h; dy += 1) mine.add(`${x + dx},${y + dy}`)
+  for (const p of parts) {
+    const d = partDef(p.def)
+    if (d.kind !== 'engine') continue
+    for (const c of blockedBy(p.x, p.y, d.w, d.h)) if (mine.has(c)) return false
+  }
+  if (def.kind === 'engine') {
+    const zone = blockedBy(x, y, def.w, def.h)
+    for (const p of parts) {
+      const d = partDef(p.def)
+      for (let dx = 0; dx < d.w; dx += 1) for (let dy = 0; dy < d.h; dy += 1) if (zone.has(`${p.x + dx},${p.y + dy}`)) return false
+    }
+  }
+  return true
+}
+
+/** Tasarımda motor boşluğu kuralını bozan parçaların indeksleri. */
+export function engineClearanceViolations(parts: PartInst[]): Set<number> {
+  const bad = new Set<number>()
+  parts.forEach((p, i) => {
+    const rest = parts.filter((_, j) => j !== i)
+    if (!engineClearanceOk(rest, partDef(p.def), p.x, p.y)) bad.add(i)
+  })
+  return bad
+}
+
 /** Parça (x,y) konumuna konunca mevcut parçalardan birine kenarla değiyor mu? */
 export function touchesParts(parts: PartInst[], def: PartDef, x: number, y: number): boolean {
   const map = cellMap(parts)

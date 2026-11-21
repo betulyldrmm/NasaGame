@@ -1213,6 +1213,87 @@ export interface VesselDrawOpts {
 }
 
 /** Aracı kütle merkezine göre, burun yukarı çizer. c = 1 grid karesinin piksel boyu. */
+/** Yan bağlantı isteyen parçalar: bunlar komşu gövdeye bir taşıyıcı kolla (pilon) bağlı çizilir. */
+const MOUNTED_KINDS = new Set(['weapon', 'armor', 'rtg', 'shield', 'rcs', 'battery', 'solar'])
+
+/**
+ * Yan yana duran parçalar arasına taşıyıcı kol çizer (parçaların ARKASINA çizilmeli).
+ * Kokpit konisinin daralan kısmı gibi boşluklar dolar; silah ve zırh gövdeye gerçekten
+ * cıvatalanmış gibi görünür. Koordinatlar: (x + ox) * c.
+ */
+export function drawMounts(ctx: Ctx, parts: PartInst[], c: number, ox = 0, oy = 0) {
+  const cells = new Map<string, number>()
+  parts.forEach((p, i) => {
+    const d = partDef(p.def)
+    for (let dx = 0; dx < d.w; dx += 1) for (let dy = 0; dy < d.h; dy += 1) cells.set(`${p.x + dx},${p.y + dy}`, i)
+  })
+  const seen = new Set<string>()
+  parts.forEach((a, i) => {
+    const da = partDef(a.def)
+    // Sağ kenarda komşu ara (her çift bir kez)
+    const ex = a.x + da.w
+    const rows = new Map<number, number[]>()
+    for (let dy = 0; dy < da.h; dy += 1) {
+      const j = cells.get(`${ex},${a.y + dy}`)
+      if (j === undefined || j === i) continue
+      if (!rows.has(j)) rows.set(j, [])
+      rows.get(j)!.push(a.y + dy)
+    }
+    for (const [j, ys] of rows) {
+      const key = `${i}-${j}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      const db = partDef(parts[j]!.def)
+      const side = MOUNTED_KINDS.has(da.kind) || MOUNTED_KINDS.has(db.kind)
+      if (!side) continue
+      const y0 = Math.min(...ys)
+      const y1 = Math.max(...ys) + 1
+      // Silah tarafı daha uzun bir kola sahip: gövdenin içine (konik kokpitin arkasına) kadar uzanır.
+      const reachA = da.kind === 'weapon' ? 0.45 : db.kind === 'weapon' ? 0.85 : 0.5
+      const reachB = db.kind === 'weapon' ? 0.45 : da.kind === 'weapon' ? 0.85 : 0.5
+      const X0 = (ex - reachA + ox) * c
+      const X1 = (ex + reachB + ox) * c
+      const span = y1 - y0
+      const hh = Math.min(span - 0.3, Math.max(0.55, span * 0.62))
+      const Y0 = (y0 + (span - hh) / 2 + oy) * c
+      const H = hh * c
+      ctx.save()
+      // Taşıyıcı plaka
+      rr(ctx, X0, Y0, X1 - X0, H, c * 0.08)
+      ctx.fillStyle = metal(ctx, X0, X1 - X0, DARK)
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(0,0,0,.55)'
+      ctx.lineWidth = Math.max(0.6, c * 0.04)
+      ctx.stroke()
+      // Çapraz destek
+      ctx.strokeStyle = 'rgba(160,170,182,.55)'
+      ctx.lineWidth = Math.max(0.6, c * 0.05)
+      ctx.beginPath()
+      ctx.moveTo(X0 + c * 0.1, Y0 + c * 0.08)
+      ctx.lineTo(X1 - c * 0.1, Y0 + H - c * 0.08)
+      ctx.moveTo(X0 + c * 0.1, Y0 + H - c * 0.08)
+      ctx.lineTo(X1 - c * 0.1, Y0 + c * 0.08)
+      ctx.stroke()
+      // Bağlantı kelepçeleri ve cıvatalar (birleşme çizgisinde)
+      const jx = (ex + ox) * c
+      ctx.fillStyle = metal(ctx, jx - c * 0.16, c * 0.32, STEEL)
+      ctx.fillRect(jx - c * 0.16, Y0 - c * 0.06, c * 0.32, H + c * 0.12)
+      ctx.strokeStyle = 'rgba(0,0,0,.6)'
+      ctx.lineWidth = Math.max(0.5, c * 0.03)
+      ctx.strokeRect(jx - c * 0.16, Y0 - c * 0.06, c * 0.32, H + c * 0.12)
+      ctx.fillStyle = '#1f2937'
+      const bolts = Math.max(2, Math.round(hh * 1.6))
+      for (let k = 0; k < bolts; k += 1) {
+        const by = Y0 + ((k + 0.5) / bolts) * H
+        ctx.beginPath()
+        ctx.arc(jx, by, Math.max(0.8, c * 0.055), 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+  })
+}
+
 export function drawVesselParts(ctx: Ctx, parts: PartInst[], c: number, opts: VesselDrawOpts = {}) {
   const st = vesselStats(parts)
   const mid = (st.minX + st.maxX) / 2
@@ -1252,6 +1333,7 @@ export function drawVesselParts(ctx: Ctx, parts: PartInst[], c: number, opts: Ve
       ctx.restore()
     }
   }
+  drawMounts(ctx, parts, c, -st.comX, -st.comY)
   for (const i of order) {
     if (issImg && parts[i]!.def.startsWith('iss-')) continue
     const p = parts[i]!

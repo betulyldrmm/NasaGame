@@ -468,14 +468,17 @@ describe('Otomatik fren ve dönme ataleti', () => {
 })
 
 describe('Sade arcade montajı', () => {
-  it('hazır gemiler yalnızca 14 arcade parçasından oluşur; her parçanın açıklaması var', async () => {
+  it('hazır gemiler yalnızca arcade parçalarından oluşur; her parçanın açıklaması var', async () => {
     const { ARCADE_PART_IDS, ARCADE_PART_INFO } = await import('../game/data')
     const ids = new Set<string>(ARCADE_PART_IDS)
-    expect(ids.size).toBe(14)
     for (const id of ids) expect(ARCADE_PART_INFO[id]?.role, id).toBeTruthy()
-    const weapons = [...ids].filter((id) => partDef(id).weapon)
-    // Silahlar birbirinden farklı çalışır (aynı türden iki silah yok)
-    expect(new Set(weapons.map((id) => partDef(id).weapon!.kind)).size).toBe(weapons.length)
+    for (const id of ['gun-heavy', 'gun-flak', 'gun-rocketpod', 'gun-railgun', 'armor-side', 'armor-heavy', 'aerospike']) expect(ids.has(id), id).toBe(true)
+    // Railgun uzun şarjlı, tek ve çok hızlı mermi atar
+    const rail = partDef('gun-railgun').weapon!
+    expect(rail.chargeTime).toBeGreaterThanOrEqual(2)
+    expect(rail.speed).toBeGreaterThan(3000)
+    expect(rail.burstCount ?? 1).toBe(1)
+    expect(rail.pellets ?? 1).toBe(1)
     expect(ids.has('solar')).toBe(false)
     for (const pr of LOOT_PRESETS) for (const p of pr.design) expect(ids.has(p.def), `${pr.id}: ${p.def}`).toBe(true)
   })
@@ -528,5 +531,23 @@ describe('Sade arcade montajı', () => {
     const b = turn(false)
     arcade.on = false
     expect(a).toBeLessThan(b)
+  })
+})
+
+describe('Motor boşluğu kuralı', () => {
+  it('motorun soluna, sağına ve altına parça konamaz; üstüne konabilir', async () => {
+    const { engineClearanceOk, engineClearanceViolations } = await import('../game/vessel')
+    const base: PartInst[] = [{ def: 'tank-m', x: 6, y: 5 }, { def: 'hawk', x: 6, y: 7 }]
+    const vulcan = partDef('gun-vulcan')
+    expect(engineClearanceOk(base, vulcan, 5, 7)).toBe(false) // sol
+    expect(engineClearanceOk(base, vulcan, 8, 7)).toBe(false) // sağ
+    expect(engineClearanceOk(base, partDef('armor-light'), 6, 9)).toBe(false) // alt
+    expect(engineClearanceOk(base, vulcan, 5, 5)).toBe(true) // tankın yanı serbest
+    // Yanında parça olan yere motor konamaz
+    expect(engineClearanceOk([{ def: 'tank-m', x: 6, y: 5 }, { def: 'armor-light', x: 5, y: 7 }], partDef('hawk'), 6, 7)).toBe(false)
+    expect(engineClearanceViolations([...base, { def: 'rcs', x: 8, y: 8 }]).size).toBeGreaterThan(0)
+    const sim = makeLootSim()
+    const bad: PartInst[] = [{ def: 'capsule', x: 6, y: 3 }, { def: 'cargo', x: 6, y: 5 }, ...base.map((p) => ({ ...p, y: p.y + 2 })), { def: 'armor-light', x: 5, y: 9 }]
+    expect(validateDesign(bad, {}, sim.gs)).toMatch(/Motor/)
   })
 })

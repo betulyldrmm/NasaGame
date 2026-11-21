@@ -65,8 +65,8 @@ export const PARTS: PartDef[] = [
   },
   {
     id: 'gun-railgun', name: 'Elektromanyetik Raylı Top', kind: 'weapon', category: 'Silahlar', w: 2, h: 4, mass: 1.5, cost: 4200, hp: 170,
-    desc: '0.9 sn bobin şarjıyla 2.800 m/s hipersonik mızrak atar! Kalkanın %65\'ini ve 3 parçayı birden deler (16 mermi).',
-    weapon: { kind: 'railgun', group: 1, dmg: 260, colonyMult: 1.35, shieldPierce: 0.65, overpenetrate: 3, chargeTime: 0.9, cooldown: 1.6, speed: 2800, ttl: 2.2, splash: 8, spread: 0.001, ammo: 16, ecUse: 24, recoil: 14, gimbal: 0.35, color: '#38d9e8' },
+    desc: '2,5 sn bobin şarjıyla 4.200 m/s tek bir hipersonik mermi atar! Kalkanın %65\'ini ve 3 parçayı birden deler (12 mermi).',
+    weapon: { kind: 'railgun', group: 1, dmg: 340, colonyMult: 1.35, shieldPierce: 0.65, overpenetrate: 3, chargeTime: 2.5, cooldown: 3.0, speed: 4200, ttl: 2.2, splash: 8, spread: 0.001, ammo: 16, ecUse: 24, recoil: 14, gimbal: 0.35, color: '#38d9e8' },
   },
   {
     id: 'gun-laser', name: 'Odak Lazeri', kind: 'weapon', category: 'Silahlar', w: 1, h: 2, mass: 0.35, cost: 2400, hp: 100,
@@ -527,9 +527,16 @@ export const ARCADE_PART_IDS = [
   'armor-plate',
   'shield-gen',
   'rtg',
+  'aerospike',
+  'armor-side',
+  'armor-heavy',
   'gun-vulcan',
   'gun-laser',
   'gun-missile',
+  'gun-heavy',
+  'gun-flak',
+  'gun-rocketpod',
+  'gun-railgun',
 ] as const
 
 /** Montaj ekranında görünen sade ad ve parçanın oyundaki tek cümlelik işi. */
@@ -548,4 +555,11 @@ export const ARCADE_PART_INFO: Record<string, { name: string; group: string; rol
   'gun-vulcan': { name: 'Makineli Top', group: 'Silah', role: 'Hızlı mermi yağmuru. Cephanesi üste dolar.' },
   'gun-laser': { name: 'Lazer', group: 'Silah', role: 'Anında isabet eden ışın. Cephane yok, enerji yakar.' },
   'gun-missile': { name: 'Güdümlü Füze', group: 'Silah', role: 'Hedefi kovalar, alan hasarı verir. 8 füze.' },
+  'gun-heavy': { name: '120mm Obüs', group: 'Silah', role: 'Yavaş ama dev patlamalı ağır mermi. Üslere ve kalabalığa karşı.' },
+  'gun-flak': { name: 'Flak Topu', group: 'Silah', role: 'Hedefin yakınında patlayan şarapnel bulutu. Çevik gemilere ve füzelere karşı.' },
+  'gun-rocketpod': { name: 'Roket Salvosu', group: 'Silah', role: 'Tek tetikte 5 roket peş peşe; geniş alana yağar.' },
+  'gun-railgun': { name: 'Railgun', group: 'Silah', role: '2,5 sn şarj olur, tek ve çok hızlı mermi atar; kalkanı ve zırhı deler.' },
+  aerospike: { name: 'Aerospike', group: 'Hareket', role: 'Güçlü ve yakıtı idareli kullanır, ama pahalı.' },
+  'armor-side': { name: 'Yan Zırh', group: 'Savunma', role: 'Dikey zırh plakası: tankların ve kargonun yanına takılır.' },
+  'armor-heavy': { name: 'Ağır Zırh', group: 'Savunma', role: 'En dayanıklı zırh; her isabetten 10 hasarı tamamen siler.' },
 }

@@ -3,11 +3,11 @@ import { audio } from '../audio'
 import { ARCADE_PART_IDS, ARCADE_PART_INFO, GRID_H, GRID_W, LOOT_PRESETS, partDef } from '../game/data'
 import { bump, saveGame, sim, useActiveGame } from '../game/store'
 import type { PartInst } from '../game/types'
-import { canPlace, components, momentOfInertia, partAt, touchesParts, vesselStats } from '../game/vessel'
+import { canPlace, components, engineClearanceOk, engineClearanceViolations, momentOfInertia, partAt, touchesParts, vesselStats } from '../game/vessel'
 import { getLocalMpDesign, sendMpCommand, setLocalMpDesign, useMultiplayer } from '../flight/mpClient'
 import { ARCADE_TORQUE, RCS_TORQUE } from '../flight/physics'
 import { launchDesign, validateDesign } from '../flight/world'
-import { drawPart } from '../render/partArt'
+import { drawMounts, drawPart } from '../render/partArt'
 import PartIcon from './PartIcon'
 
 /**
@@ -158,6 +158,7 @@ export default function ArcadeBuilder({ onBack, onFly }: Props) {
   }, [])
 
   const floating = useMemo(() => floatingParts(design), [design])
+  const blocked = useMemo(() => engineClearanceViolations(design), [design])
   const info = useMemo(() => arcadeStats(design), [design])
   const cost = design.reduce((s, p) => s + partDef(p.def).cost, 0)
   const mirrorX = (x: number, w: number) => 2 * OX + AW - x - w
@@ -173,6 +174,7 @@ export default function ArcadeBuilder({ onBack, onFly }: Props) {
     for (const sp of spots) {
       if (!inArea(def, sp.x, sp.y) || !canPlace(next, d, sp.x, sp.y)) continue
       if (next.length > 0 && !touchesParts(next, d, sp.x, sp.y)) continue
+      if (!engineClearanceOk(next, d, sp.x, sp.y)) continue
       next = [...next, { def, x: sp.x, y: sp.y }]
       placed += 1
     }
@@ -234,7 +236,7 @@ export default function ArcadeBuilder({ onBack, onFly }: Props) {
       const next = c ? tryPlace(base, d.def, c) : null
       if (next) setDesign(next)
       else if (d.original) setDesign(d.original)
-      else if (c) setMsg({ text: 'Parça buraya konamaz: gemiye değmeli ve boş bir yere gelmeli.', bad: true })
+      else if (c) setMsg({ text: 'Parça buraya konamaz: gemiye değmeli, boş bir yere gelmeli ve motorların yanında/altında olmamalı.', bad: true })
     }
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -312,12 +314,29 @@ export default function ArcadeBuilder({ onBack, onFly }: Props) {
     ctx.fillText('▲ ileri', (AW / 2) * cell, cell * 0.6)
     const st = info.st
     const mid = (st.minX + st.maxX) / 2
+    ctx.save()
+    ctx.translate(-OX * cell, -OY * cell)
+    drawMounts(ctx, design, cell)
+    ctx.restore()
+    // Motor egzoz/yan boşlukları: soluk kırmızı taralı alan (buraya parça konamaz)
+    if (drag) {
+      ctx.fillStyle = 'rgba(248,113,113,.12)'
+      for (const p of design) {
+        const d = partDef(p.def)
+        if (d.kind !== 'engine') continue
+        const X = (p.x - OX) * cell
+        const Y = (p.y - OY) * cell
+        ctx.fillRect(X - cell, Y, cell, d.h * cell)
+        ctx.fillRect(X + d.w * cell, Y, cell, d.h * cell)
+        ctx.fillRect(X, Y + d.h * cell, d.w * cell, cell)
+      }
+    }
     design.forEach((p, i) => {
       const d = partDef(p.def)
       ctx.save()
       ctx.translate((p.x - OX) * cell, (p.y - OY) * cell)
       drawPart(ctx, p, cell, { flip: p.x + d.w / 2 < mid })
-      if (floating.has(i)) {
+      if (floating.has(i) || blocked.has(i)) {
         ctx.fillStyle = 'rgba(239,68,68,.45)'
         ctx.fillRect(0, 0, d.w * cell, d.h * cell)
         ctx.strokeStyle = '#ef4444'
@@ -334,7 +353,11 @@ export default function ArcadeBuilder({ onBack, onFly }: Props) {
       if (mirror && mx !== hoverCell.x) spots.push({ x: mx, y: hoverCell.y })
       let acc = design
       for (const s of spots) {
-        const ok = inArea(drag.def, s.x, s.y) && canPlace(acc, d, s.x, s.y) && (acc.length === 0 || touchesParts(acc, d, s.x, s.y))
+        const ok =
+          inArea(drag.def, s.x, s.y) &&
+          canPlace(acc, d, s.x, s.y) &&
+          (acc.length === 0 || touchesParts(acc, d, s.x, s.y)) &&
+          engineClearanceOk(acc, d, s.x, s.y)
         ctx.save()
         ctx.translate((s.x - OX) * cell, (s.y - OY) * cell)
         ctx.globalAlpha = ok ? 0.85 : 0.4
@@ -387,6 +410,7 @@ export default function ArcadeBuilder({ onBack, onFly }: Props) {
     if (!info.st.hasCommand) issues.push('Kokpit yok: gemiyi yönetemezsin.')
     if (!design.some((p) => partDef(p.def).kind === 'engine')) issues.push('Motor yok: gemi hareket edemez.')
     if (floating.size) issues.push(`${floating.size} parça gövdeye bağlı değil (kırmızı). Gemiye değecek şekilde taşı.`)
+    if (blocked.size) issues.push('Motorların soluna, sağına ve altına parça konamaz (kırmızı).')
     if (info.ecUsePerSec > 0 && info.ecGen === 0) issues.push('Lazer/kalkan enerji ister ama reaktör yok.')
     if (info.st.fuelCap === 0) issues.push('Yakıt tankı yok.')
     if (!Object.keys(info.weapons).length) issues.push('Silah yok: kendini savunamazsın.')
@@ -459,7 +483,7 @@ export default function ArcadeBuilder({ onBack, onFly }: Props) {
                     onPointerEnter={() => setHoverPart(id)}
                     onPointerLeave={() => setHoverPart(null)}
                   >
-                    <PartIcon id={id} size={34} />
+                    <PartIcon id={id} size={30} />
                     <span>{ARCADE_PART_INFO[id]!.name}</span>
                     <small>₡{fmt(partDef(id).cost)}</small>
                   </button>
@@ -498,7 +522,7 @@ export default function ArcadeBuilder({ onBack, onFly }: Props) {
                 <b>{hpInfo.name}</b> — {hpInfo.role}
               </>
             ) : (
-              'Parçayı soldan tutup gemiye sürükle. Taşımak için tut-sürükle, silmek için çöp kutusuna at (ya da sağ tık / Delete).'
+              'Parçayı soldan tutup gemiye sürükle. Taşımak için tut-sürükle, silmek için çöp kutusuna at (ya da sağ tık / Delete). Motorların yanına ve altına parça konamaz.'
             )}
           </p>
         </section>

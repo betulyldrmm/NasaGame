@@ -30,7 +30,7 @@ import { DEFAULT_DESIGN, GRID_H, GRID_W, INITIAL_MONEY, ISS_ALTITUDE_M, ISS_DESI
 import { MISSION_BY_ID, MISSIONS } from '../game/missions'
 import { baseIncomeMultiplier, hasAutoLandTech, INITIAL_TECH, isModuleUnlocked, isPartUnlocked, orePriceMultiplier, requiredTechForModule, requiredTechForPart } from '../game/tech'
 import type { AutopilotMode, Base, GameCommand, GameEvent, GameState, PartInst, Vessel } from '../game/types'
-import { activeEngines, arcade, cargoMass, components, estimateDeltaV, freshParts, fuelGroups, isCombatPart, isConnected, modulesMass, nextStage, partAlive, splitParts, trimCargoToCap, vesselStats } from '../game/vessel'
+import { activeEngines, arcade, cargoMass, components, estimateDeltaV, freshParts, fuelGroups, isCombatPart, isConnected, modulesMass, nextStage, partAlive, splitParts, trimCargoToCap, vesselStats, engineClearanceViolations } from '../game/vessel'
 import { BODIES, childrenOf, solarFlux, type BodyId } from '../nasa/bodies'
 import {
   damageNearbyColoniesOnCrash,
@@ -1734,6 +1734,7 @@ export function validateDesign(
   const st = vesselStats(design)
   if (!st.hasCommand) return 'Bir komuta modülü (kapsül veya sonda çekirdeği) gerekli.'
   if (!isConnected(design)) return 'Tüm parçalar birbirine bağlı olmalı.'
+  if (gs && isLootMode(gs) && engineClearanceViolations(design).size > 0) return 'Motorların soluna, sağına ve altına parça konamaz.'
   if (!design.some((p) => partDef(p.def).kind === 'engine')) return 'En az bir motor gerekli.'
   if (design.filter((p) => partDef(p.def).kind === 'droneBay').length > 1) {
     return 'Bir rokette yalnızca 1 Dron Fırlatıcı olabilir (her fırlatıcı 1 dron taşır).'

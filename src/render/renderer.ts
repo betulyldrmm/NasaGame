@@ -37,6 +37,24 @@ export interface View {
   aimScreen?: Vec
   /** seçili silah türü (Füze kilidi halkası için) */
   selectedWeapon?: string
+  /** Yağma modu: radar büyütülüp tam ekran arena haritası olarak gösterilsin mi */
+  arenaMap?: boolean
+}
+
+/** Yağma modu radarının ekrandaki yeri (küçük köşe radarı veya büyük harita). */
+export function lootRadarGeom(view: View): { cx: number; cy: number; R: number } {
+  if (view.arenaMap) {
+    const R = Math.min(view.w, view.h) * 0.42
+    return { cx: view.w / 2, cy: view.h / 2 + 10, R }
+  }
+  const R = Math.max(42, Math.min(80, Math.min(view.w, view.h) * 0.13))
+  return { cx: view.w - R - 18, cy: 58 + R, R }
+}
+
+/** Ekran noktası radarın (ya da açık haritanın) içinde mi? */
+export function lootRadarHit(view: View, x: number, y: number): boolean {
+  const g = lootRadarGeom(view)
+  return Math.hypot(x - g.cx, y - g.cy) <= g.R
 }
 
 /** Kaydırma sınırı: roket ekranın kenarına kadar gidebilir ama dışına çıkamaz. */
@@ -1493,10 +1511,16 @@ function drawLootRadar(ctx: Ctx, sim: Sim, view: View, center: Vec) {
   const gs = sim.gs
   const loot = gs.mp?.loot
   if (!loot) return
-  const R = Math.max(42, Math.min(80, Math.min(view.w, view.h) * 0.13))
-  const cx = view.w - R - 18
-  const cy = 58 + R
+  const { cx, cy, R } = lootRadarGeom(view)
+  const big = !!view.arenaMap
   const k = R / (loot.radius * 1.04)
+  if (big) {
+    // Haritanın arkasını karart
+    ctx.save()
+    ctx.fillStyle = 'rgba(2,6,23,.55)'
+    ctx.fillRect(0, 0, view.w, view.h)
+    ctx.restore()
+  }
   // Radar ekran yönüyle aynı bakar (kamera dönmediği için kuzey yukarı).
   const P = (w: Vec): Vec => ({ x: cx + (w.x - loot.center.x) * k, y: cy - (w.y - loot.center.y) * k })
   ctx.save()
@@ -1518,9 +1542,19 @@ function drawLootRadar(ctx: Ctx, sim: Sim, view: View, center: Vec) {
     ctx.fill()
   }
   ctx.fillStyle = '#fbbf24'
+  const cs = big ? 2.5 : 1
   for (const c of loot.crates) {
     const p = P(c.pos)
-    ctx.fillRect(p.x - 1, p.y - 1, 2, 2)
+    ctx.fillRect(p.x - cs, p.y - cs, cs * 2, cs * 2)
+  }
+  if (big) {
+    ctx.font = 'bold 12px "DM Mono", monospace'
+    ctx.textAlign = 'center'
+    ctx.fillStyle = 'rgba(253,230,138,.85)'
+    for (const site of loot.sites) {
+      const p = P(site.pos)
+      ctx.fillText(site.name, p.x, p.y - Math.max(10, 420 * k) - 4)
+    }
   }
   for (const o of gs.vessels) {
     if (o.bodyId !== 'earth' || o.debris) continue
@@ -1528,13 +1562,25 @@ function drawLootRadar(ctx: Ctx, sim: Sim, view: View, center: Vec) {
     const col = (o.ownerId && gs.mp?.players[o.ownerId]?.color) || '#94a3b8'
     ctx.fillStyle = col
     ctx.strokeStyle = col
+    const sc = big ? 2 : 1
     if (o.outpost) {
       ctx.lineWidth = 1.5
-      ctx.strokeRect(p.x - 3.5, p.y - 3.5, 7, 7)
-      if (o.ownerId === gs.ownerId) ctx.fillRect(p.x - 2, p.y - 2, 4, 4)
+      ctx.strokeRect(p.x - 3.5 * sc, p.y - 3.5 * sc, 7 * sc, 7 * sc)
+      if (o.ownerId === gs.ownerId) ctx.fillRect(p.x - 2 * sc, p.y - 2 * sc, 4 * sc, 4 * sc)
+      if (big) {
+        ctx.font = 'bold 11px "DM Mono", monospace'
+        ctx.textAlign = 'center'
+        ctx.fillText(o.ownerId === gs.ownerId ? 'Üssün' : (gs.mp?.players[o.ownerId ?? '']?.username ?? ''), p.x, p.y + 20)
+      }
     } else {
+      // Gemi: burnunun yönünü gösteren üçgen
+      const a = -o.angle
+      const r = (o.ownerId === gs.ownerId ? 4 : 3.2) * sc
       ctx.beginPath()
-      ctx.arc(p.x, p.y, o.ownerId === gs.ownerId ? 3 : 2.4, 0, 6.283)
+      ctx.moveTo(p.x + Math.cos(a) * r * 1.6, p.y + Math.sin(a) * r * 1.6)
+      ctx.lineTo(p.x + Math.cos(a + 2.5) * r, p.y + Math.sin(a + 2.5) * r)
+      ctx.lineTo(p.x + Math.cos(a - 2.5) * r, p.y + Math.sin(a - 2.5) * r)
+      ctx.closePath()
       ctx.fill()
     }
   }
@@ -1543,8 +1589,14 @@ function drawLootRadar(ctx: Ctx, sim: Sim, view: View, center: Vec) {
   ctx.strokeStyle = 'rgba(255,255,255,.85)'
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.arc(me.x, me.y, 5.5, 0, 6.283)
+  ctx.arc(me.x, me.y, big ? 9 : 5.5, 0, 6.283)
   ctx.stroke()
+  ctx.restore()
+  ctx.save()
+  ctx.font = big ? 'bold 13px "DM Mono", monospace' : '10px "DM Mono", monospace'
+  ctx.textAlign = 'center'
+  ctx.fillStyle = 'rgba(203,213,225,.85)'
+  ctx.fillText(big ? 'ARENA HARİTASI · kapatmak için tıkla ya da M' : 'Harita: tıkla / M', cx, cy + R + (big ? 22 : 14))
   ctx.restore()
 }
 
