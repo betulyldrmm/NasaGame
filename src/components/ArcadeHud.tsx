@@ -30,6 +30,8 @@ export interface ArcadeInfo {
   leaderId: string | null
   brake: boolean
   speed: number
+  /** montajda tasarlanmış kendi gemisi varsa maliyeti, yoksa null */
+  customCost: number | null
 }
 
 export interface ArcadeInput {
@@ -47,6 +49,7 @@ interface Props {
   input: ArcadeInput
   onCmd: (cmd: GameCommand) => void
   onBrake: () => void
+  onBuilder: () => void
   onLeave: () => void
 }
 
@@ -141,7 +144,7 @@ function HoldButton({ flag, className, children }: { flag: MutableRefObject<bool
   )
 }
 
-export default function ArcadeHud({ info, players, feed, myId, pingMs, input, onCmd, onBrake, onLeave }: Props) {
+export default function ArcadeHud({ info, players, feed, myId, pingMs, input, onCmd, onBrake, onBuilder, onLeave }: Props) {
   const [touch, setTouch] = useState(() => TOUCH_CONTROLS && typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches)
   const [hangar, setHangar] = useState(false)
   const [hint, setHint] = useState(true)
@@ -294,8 +297,26 @@ export default function ArcadeHud({ info, players, feed, myId, pingMs, input, on
                   </button>
                 )
               })}
+              {info.customCost !== null && (
+                <button
+                  type="button"
+                  className={`ax-ship${info.shipId === 'custom' ? ' is-sel' : ''}`}
+                  disabled={info.customCost > info.money && info.shipId !== 'custom'}
+                  onClick={() => {
+                    onCmd({ type: 'selectLootShip', presetId: 'custom' })
+                    setHangar(false)
+                  }}
+                >
+                  <strong>Kendi Gemin</strong>
+                  <small>Montaj ekranında tasarladığın gemi.</small>
+                  <b>{info.customCost === 0 ? 'Bedava' : `₡ ${fmt(info.customCost)}`}</b>
+                </button>
+              )}
             </div>
-            <button type="button" className="ax-chip" onClick={() => setHangar(false)}>Kapat</button>
+            <div className="ax-row">
+              <button type="button" className="ax-chip" onClick={onBuilder}>🔧 Kendi gemini tasarla</button>
+              <button type="button" className="ax-chip" onClick={() => setHangar(false)}>Kapat</button>
+            </div>
           </section>
         </div>
       )}

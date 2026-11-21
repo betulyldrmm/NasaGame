@@ -70,6 +70,20 @@ export function canPlace(parts: PartInst[], def: PartDef, x: number, y: number):
   return true
 }
 
+/** Parça (x,y) konumuna konunca mevcut parçalardan birine kenarla değiyor mu? */
+export function touchesParts(parts: PartInst[], def: PartDef, x: number, y: number): boolean {
+  const map = cellMap(parts)
+  for (let dx = 0; dx < def.w; dx += 1)
+    for (let dy = 0; dy < def.h; dy += 1) {
+      const cx = x + dx
+      const cy = y + dy
+      for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]] as const) {
+        if (map.has(key(nx, ny))) return true
+      }
+    }
+  return false
+}
+
 /** Kenar paylaşan parçalar birbirine bağlıdır. */
 export function adjacency(parts: PartInst[]): number[][] {
   const map = cellMap(parts)

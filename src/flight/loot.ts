@@ -146,10 +146,20 @@ export function lootSpawn(gs: GameState, ownerId: string): { pos: Vec; angle: nu
 }
 
 /** Hangar gemisinin fiyatı (parça maliyetleri toplamı). İlk gemi (Akıncı) her zaman bedavadır. */
-export function lootShipCost(presetId: string): number {
+export function lootShipCost(presetId: string, player?: MultiplayerPlayer): number {
   if (presetId === LOOT_PRESETS[0]!.id) return 0
-  const pr = LOOT_PRESETS.find((p) => p.id === presetId)
-  return pr ? pr.design.reduce((s, p) => s + partDef(p.def).cost, 0) : 0
+  const design = presetId === CUSTOM_SHIP ? player?.lootDesign : LOOT_PRESETS.find((p) => p.id === presetId)?.design
+  return design ? design.reduce((s, p) => s + partDef(p.def).cost, 0) : 0
+}
+
+/** Hangarda "kendi tasarımın" seçeneğinin kimliği. */
+export const CUSTOM_SHIP = 'custom'
+
+/** Seçili hangar gemisinin tasarımı (kendi tasarımı yoksa Akıncı). */
+function lootShipDesign(presetId: string | undefined, player: MultiplayerPlayer): { id: string; design: PartInst[] } {
+  if (presetId === CUSTOM_SHIP && player.lootDesign?.length) return { id: CUSTOM_SHIP, design: player.lootDesign }
+  const pr = LOOT_PRESETS.find((x) => x.id === presetId) ?? LOOT_PRESETS[0]!
+  return { id: pr.id, design: pr.design }
 }
 
 /** Oyuncunun gemisini üssünün rıhtımında yaratır ve aktif yapar. */
@@ -195,15 +205,15 @@ export function spawnLootShip(gs: GameState, ownerId: string, design: PartInst[]
 
 /** Gemisi olmayan oyuncuyu seçili hangar gemisiyle doğurur; parası yetmezse bedava Akıncı ile. */
 function respawnPlayer(gs: GameState, p: MultiplayerPlayer, clock: number) {
-  let preset = LOOT_PRESETS.find((x) => x.id === p.lootShip) ?? LOOT_PRESETS[0]!
-  let cost = lootShipCost(preset.id)
+  let ship = lootShipDesign(p.lootShip, p)
+  let cost = lootShipCost(ship.id, p)
   if (cost > p.money) {
-    preset = LOOT_PRESETS[0]!
+    ship = { id: LOOT_PRESETS[0]!.id, design: LOOT_PRESETS[0]!.design }
     cost = 0
   }
   p.money -= cost
   if (gs.ownerId === p.id) gs.money = p.money
-  spawnLootShip(gs, p.id, preset.design, clock)
+  spawnLootShip(gs, p.id, ship.design, clock)
 }
 
 /**
@@ -212,9 +222,11 @@ function respawnPlayer(gs: GameState, p: MultiplayerPlayer, clock: number) {
  */
 export function selectLootShip(gs: GameState, actorId: string, presetId: string, clock: number): string | null {
   const p = gs.mp?.players[actorId]
-  const preset = LOOT_PRESETS.find((x) => x.id === presetId)
-  if (!p || !preset || !isLootMode(gs)) return 'Geçersiz gemi.'
-  const cost = lootShipCost(preset.id)
+  if (!p || !isLootMode(gs)) return 'Geçersiz gemi.'
+  if (presetId === CUSTOM_SHIP && !p.lootDesign?.length) return 'Önce montaj ekranında bir gemi tasarla.'
+  if (presetId !== CUSTOM_SHIP && !LOOT_PRESETS.some((x) => x.id === presetId)) return 'Geçersiz gemi.'
+  const preset = lootShipDesign(presetId, p)
+  const cost = lootShipCost(preset.id, p)
   const cur = findLootShip(gs, actorId)
   if (cur && nearOwnOutpost(gs, cur)) {
     const refund = tradeInValue(cur) + Math.round(cur.cargo.ore * LOOT_VALUE_PER_TON)

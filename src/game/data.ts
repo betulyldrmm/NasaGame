@@ -32,7 +32,7 @@ export const PARTS: PartDef[] = [
   // Güç
   { id: 'solar', name: 'Güneş Paneli', kind: 'solar', category: 'Güç', w: 1, h: 2, mass: 0.06, ecGen: 5, cost: 500, desc: 'Tıklayınca açılır/kapanır. Üretim Güneş\'e uzaklığın karesiyle azalır.' },
   { id: 'solar-xl', name: 'Geniş Güneş Paneli', kind: 'solar', category: 'Güç', w: 1, h: 3, mass: 0.12, ecGen: 15, cost: 1300, desc: 'Yüksek çıkışlı açılır güneş kanadı.' },
-  { id: 'rtg', name: 'RTG Nükleer Pil', kind: 'rtg', category: 'Güç', w: 1, h: 2, mass: 0.25, ecGen: 4, cost: 2600, desc: 'Güneş\'ten bağımsız sürekli elektrik üretir (Jüpiter/Satürn için ideal).' },
+  { id: 'rtg', name: 'RTG Nükleer Pil', kind: 'rtg', category: 'Güç', w: 1, h: 2, mass: 0.25, ecGen: 12, ecCap: 80, cost: 1600, desc: 'Güneş\'ten bağımsız sürekli elektrik üretir (Jüpiter/Satürn için ideal).' },
   { id: 'battery', name: 'Batarya', kind: 'battery', category: 'Güç', w: 2, h: 1, mass: 0.2, ecCap: 240, cost: 350, desc: 'Elektrik depolar.' },
   { id: 'rcs', name: 'RCS İticisi', kind: 'rcs', category: 'Güç', w: 1, h: 1, mass: 0.05, cost: 220, desc: 'Yan iticiler: R ile aç; I/J/K/L ile öteleme. Görselde kısa hava akışı püskürtür.' },
   // İniş
@@ -444,56 +444,59 @@ export const COMBAT_PRESETS: ShipPreset[] = [
 ]
 
 /** Yağma modu gemileri: uzayda üsten doğar, kademe ve iniş takımı gerekmez. */
+// Yağma modu hazır gemileri: yalnızca arcade montaj parçalarından (ARCADE_PART_IDS) oluşur.
 const RAIDER_DESIGN: PartInst[] = [
-  { def: 'nose', x: 6, y: 5 },
-  { def: 'capsule', x: 6, y: 7 },
-  { def: 'gun-vulcan', x: 5, y: 7 },
-  { def: 'gun-vulcan', x: 8, y: 7 },
-  { def: 'cargo', x: 6, y: 9 },
-  { def: 'solar', x: 5, y: 9 },
-  { def: 'solar', x: 8, y: 9 },
-  { def: 'tank-l', x: 6, y: 11 },
-  { def: 'armor-side', x: 5, y: 11 },
-  { def: 'armor-side', x: 8, y: 11 },
-  { def: 'hawk', x: 6, y: 14 },
-]
-const HAULER_DESIGN: PartInst[] = [
   { def: 'armor-plate', x: 6, y: 4 },
   { def: 'capsule', x: 6, y: 5 },
-  { def: 'shield-gen', x: 6, y: 7 },
-  { def: 'battery', x: 6, y: 8 },
+  { def: 'gun-vulcan', x: 5, y: 5 },
+  { def: 'gun-vulcan', x: 8, y: 5 },
+  { def: 'cargo', x: 6, y: 7 },
   { def: 'rtg', x: 5, y: 7 },
-  { def: 'rtg', x: 8, y: 7 },
-  { def: 'cargo-lg', x: 6, y: 9 },
-  { def: 'gun-vulcan', x: 5, y: 9 },
-  { def: 'gun-vulcan', x: 8, y: 9 },
-  { def: 'cargo', x: 6, y: 12 },
-  { def: 'armor-side', x: 5, y: 12 },
-  { def: 'armor-side', x: 8, y: 12 },
-  { def: 'tank-l', x: 6, y: 14 },
-  { def: 'aerospike', x: 6, y: 17 },
+  { def: 'armor-light', x: 8, y: 7 },
+  { def: 'armor-light', x: 8, y: 8 },
+  { def: 'tank-m', x: 6, y: 9 },
+  { def: 'rcs', x: 5, y: 10 },
+  { def: 'rcs', x: 8, y: 10 },
+  { def: 'hawk', x: 6, y: 11 },
+]
+const HAULER_DESIGN: PartInst[] = [
+  { def: 'armor-plate', x: 6, y: 3 },
+  { def: 'capsule', x: 6, y: 4 },
+  { def: 'gun-laser', x: 5, y: 4 },
+  { def: 'rtg', x: 8, y: 4 },
+  { def: 'shield-gen', x: 6, y: 6 },
+  { def: 'cargo', x: 6, y: 7 },
+  { def: 'armor-light', x: 5, y: 7 },
+  { def: 'armor-light', x: 8, y: 7 },
+  { def: 'cargo', x: 6, y: 9 },
+  { def: 'armor-light', x: 5, y: 9 },
+  { def: 'armor-light', x: 8, y: 9 },
+  { def: 'cargo', x: 6, y: 11 },
+  { def: 'tank-l', x: 6, y: 13 },
+  { def: 'hawk', x: 6, y: 16 },
 ]
 const BRUISER_DESIGN: PartInst[] = [
-  { def: 'armor-heavy', x: 6, y: 4 },
-  { def: 'capsule', x: 6, y: 5 },
-  { def: 'gun-twin', x: 4, y: 5 },
-  { def: 'gun-twin', x: 8, y: 5 },
-  { def: 'shield-gen', x: 6, y: 7 },
-  { def: 'battery', x: 6, y: 8 },
+  { def: 'armor-plate', x: 6, y: 3 },
+  { def: 'capsule', x: 6, y: 4 },
+  { def: 'gun-missile', x: 4, y: 4 },
+  { def: 'gun-missile', x: 8, y: 4 },
+  { def: 'shield-gen', x: 6, y: 6 },
   { def: 'rtg', x: 5, y: 7 },
   { def: 'rtg', x: 8, y: 7 },
-  { def: 'cargo', x: 6, y: 9 },
-  { def: 'gun-plasma', x: 4, y: 9 },
-  { def: 'gun-plasma', x: 8, y: 9 },
-  { def: 'tank-xl', x: 6, y: 11 },
-  { def: 'armor-side', x: 5, y: 11 },
-  { def: 'armor-side', x: 8, y: 11 },
-  { def: 'aerospike', x: 6, y: 15 },
+  { def: 'cargo', x: 6, y: 7 },
+  { def: 'gun-vulcan', x: 4, y: 7 },
+  { def: 'gun-vulcan', x: 9, y: 7 },
+  { def: 'tank-l', x: 6, y: 9 },
+  { def: 'armor-light', x: 5, y: 9 },
+  { def: 'armor-light', x: 5, y: 10 },
+  { def: 'armor-light', x: 8, y: 9 },
+  { def: 'armor-light', x: 8, y: 10 },
+  { def: 'titan', x: 6, y: 12 },
 ]
 export const LOOT_PRESETS: ShipPreset[] = [
-  { id: 'raider', name: 'Akıncı', desc: 'Ucuz ve çevik: çift Vulcan, 4 t kargo, yan zırh.', design: RAIDER_DESIGN },
-  { id: 'hauler', name: 'Nakliyeci', desc: '14 t kargo, kalkan ve zırh: az silah, çok ganimet.', design: HAULER_DESIGN },
-  { id: 'bruiser', name: 'Yıkıcı', desc: 'İkili top + plazma + kalkan + ağır zırh: üs baskını için.', design: BRUISER_DESIGN },
+  { id: 'raider', name: 'Akıncı', desc: 'Bedava ve çevik: 2 makineli top, 4 t kargo, manevra iticileri.', design: RAIDER_DESIGN },
+  { id: 'hauler', name: 'Nakliyeci', desc: '12 t kargo, kalkan ve zırh; tek lazerle kendini korur.', design: HAULER_DESIGN },
+  { id: 'bruiser', name: 'Yıkıcı', desc: '2 güdümlü füze + 2 makineli top, kalkan, ağır motor: üs baskını için.', design: BRUISER_DESIGN },
 ]
 
 export function partMaxHp(defId: string): number {
@@ -505,4 +508,44 @@ export function partMaxHp(defId: string): number {
   if (d.kind === 'cargo') return 150
   if (d.kind === 'station') return 600
   return Math.max(55, Math.round(50 + d.w * d.h * 20))
+}
+
+/**
+ * Arcade montajında kullanılan temel parçalar: her birinin oyunda tek, belirgin bir işi var.
+ * Diğer parçalar (güneş paneli, paraşüt, kademe ayırıcı, dron…) eski modlar için veride duruyor
+ * ama montaj ekranında görünmüyor.
+ */
+export const ARCADE_PART_IDS = [
+  'capsule',
+  'hawk',
+  'titan',
+  'tank-m',
+  'tank-l',
+  'rcs',
+  'cargo',
+  'armor-light',
+  'armor-plate',
+  'shield-gen',
+  'rtg',
+  'gun-vulcan',
+  'gun-laser',
+  'gun-missile',
+] as const
+
+/** Montaj ekranında görünen sade ad ve parçanın oyundaki tek cümlelik işi. */
+export const ARCADE_PART_INFO: Record<string, { name: string; group: string; role: string }> = {
+  capsule: { name: 'Kokpit', group: 'Gövde', role: 'Gemiyi yönetir. Kokpit yok olursa gemi düşer.' },
+  hawk: { name: 'Motor', group: 'Hareket', role: 'Dengeli itki. Hasar aldıkça zayıflar.' },
+  titan: { name: 'Ağır Motor', group: 'Hareket', role: '2,5 kat itki ama ağır ve çok yakıt yakar.' },
+  'tank-m': { name: 'Yakıt Tankı', group: 'Hareket', role: '4 t yakıt. Vurulunca patlar, yanındakilere hasar verir.' },
+  'tank-l': { name: 'Büyük Tank', group: 'Hareket', role: '6 t yakıt. Uzun uçuş, ama büyük hedef.' },
+  rcs: { name: 'Manevra İticisi', group: 'Hareket', role: 'Gemiyi daha hızlı döndürür (ağır gemiler için).' },
+  cargo: { name: 'Kargo Bölmesi', group: 'Gövde', role: '4 t ganimet taşır. Vurulursa kargo saçılır.' },
+  'armor-light': { name: 'Zırh', group: 'Savunma', role: 'Yanındaki parçalara gelen hasarın yarısını üstlenir.' },
+  'armor-plate': { name: 'Kalın Zırh', group: 'Savunma', role: 'Daha dayanıklı zırh; ön tarafa koy.' },
+  'shield-gen': { name: 'Kalkan', group: 'Savunma', role: 'Tüm gemiyi saran, kendini yenileyen kalkan. Enerji harcar.' },
+  rtg: { name: 'Reaktör', group: 'Gövde', role: 'Enerji üretir. Lazer ve kalkan için şart.' },
+  'gun-vulcan': { name: 'Makineli Top', group: 'Silah', role: 'Hızlı mermi yağmuru. Cephanesi üste dolar.' },
+  'gun-laser': { name: 'Lazer', group: 'Silah', role: 'Anında isabet eden ışın. Cephane yok, enerji yakar.' },
+  'gun-missile': { name: 'Güdümlü Füze', group: 'Silah', role: 'Hedefi kovalar, alan hasarı verir. 8 füze.' },
 }

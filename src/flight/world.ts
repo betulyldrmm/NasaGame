@@ -45,7 +45,7 @@ import {
   stepProjectiles,
   stepVesselWeapons,
 } from './combat'
-import { ARENA_RADIUS, findLootShip, jettisonCargo, nearOwnOutpost, outpostControls, stepLoot, tradeInValue, upgradeOutpost, selectLootShip, spawnLootShip } from './loot'
+import { ARENA_RADIUS, findLootShip, jettisonCargo, nearOwnOutpost, outpostControls, stepLoot, tradeInValue, upgradeOutpost, selectLootShip, spawnLootShip, CUSTOM_SHIP } from './loot'
 import { bodyAbsState, bodyRelState, elementsFromState, hohmann, len, wrapPi } from './orbit'
 import {
   orbitCoastWait,
@@ -2832,6 +2832,17 @@ export function dispatchCommand(
     case 'upgradeOutpost': {
       const err = upgradeOutpost(gs, actorId)
       return err ? { events, error: err } : { events }
+    }
+    case 'useLootDesign': {
+      // Montaj ekranındaki tasarımı oyuncunun "kendi gemisi" yapar; doğrulanır, sonra hangar seçimi gibi uygulanır.
+      const p = gs.mp?.players[actorId]
+      if (!p || !isLootMode(gs)) return { events, error: 'Kendi gemin yalnızca Yağma modunda kullanılır.' }
+      const design = (cmd.design ?? []).map((q) => ({ def: q.def, x: q.x, y: q.y }))
+      const err = validateDesign(design, {}, gs)
+      if (err) return { events, error: err }
+      p.lootDesign = design
+      const res = selectLootShip(gs, actorId, CUSTOM_SHIP, sim.clock ?? 0)
+      return res ? { events, error: res } : { events }
     }
     case 'selectLootShip': {
       const err = selectLootShip(gs, actorId, cmd.presetId, sim.clock ?? 0)

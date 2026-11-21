@@ -57,6 +57,8 @@ export interface Controls {
 
 /** Arcade dönme torku (kN·m): açısal ivme = tork / dönme ataleti. */
 export const ARCADE_TORQUE = 700
+/** Her manevra iticisinin eklediği tork (kN·m). */
+export const RCS_TORQUE = 350
 /** Fren: bu hızın altında gemi durmuş sayılır ve kalan hız yavaşça söner (m/s). */
 export const BRAKE_STOP_SPEED = 0.6
 
@@ -214,7 +216,8 @@ export function rotateVessel(
   if (arcade.on) {
     // Arcade: gerçek dönme ataleti. Açısal ivme = tork / atalet; ağır gemi geç hızlanır, geç durur.
     const I = momentOfInertia(v.parts, st)
-    const acc = Math.max(0.2, Math.min(10, (ARCADE_TORQUE * rcsBoost) / I))
+    // Manevra iticileri dönme torkunu artırır (arcade'de her zaman açık).
+    const acc = Math.max(0.2, Math.min(10, (ARCADE_TORQUE + RCS_TORQUE * st.rcs) / I))
     const maxVel = Math.min(3.6, 0.8 + acc * 0.55)
     const target = forcedTarget ?? (ctrl && ctrl.rotate !== 0 ? null : sasTarget(v, v.sas))
     let want = 0

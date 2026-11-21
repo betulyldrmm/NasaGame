@@ -478,6 +478,8 @@ export interface MultiplayerPlayer {
   outpostLevel?: number
   /** Yağma modu: seçili hangar gemisi (LOOT_PRESETS id) — yeniden doğunca bu gemiyle çıkar */
   lootShip?: string
+  /** Yağma modu: montaj ekranında tasarlanan kendi gemisi (lootShip === 'custom' iken kullanılır) */
+  lootDesign?: PartInst[]
 }
 
 export interface DynamicWarpInfo {
@@ -578,6 +580,7 @@ export type GameCommand =
   | { type: 'repairVessel'; vesselId: number }
   | { type: 'upgradeOutpost' }
   | { type: 'selectLootShip'; presetId: string }
+  | { type: 'useLootDesign'; design: PartInst[] }
   | { type: 'jettisonCargo'; vesselId: number }
   | { type: 'launchDrone'; vesselId: number; partIndex: number; aimAngle?: number }
   | { type: 'launchPadDrone'; bodyId: BodyId; quadrant: 0 | 1 | 2 | 3; tier: 1 | 2 | 3; modules?: Record<string, number> }

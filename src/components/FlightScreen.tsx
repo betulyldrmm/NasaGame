@@ -25,7 +25,7 @@ import { bodyAbsState, bodyRelState, elementsFromState, hohmann, len, wrapPi } f
 import { type Controls, effectiveAutopilot, landingTolerance, pressureRatio, situation } from '../flight/physics'
 import { type Patch, predictTrajectory } from '../flight/predict'
 import { allColoniesOnBody, getPlayerQuadrantColonies, isLootMode, isWarfareMode } from '../flight/combat'
-import { arcadeAutoAim, findOutpost, lootLeaderId, SERVICE_RANGE } from '../flight/loot'
+import { arcadeAutoAim, findOutpost, lootLeaderId, lootShipCost, SERVICE_RANGE } from '../flight/loot'
 import ArcadeHud, { type ArcadeInfo } from './ArcadeHud'
 import {
   activeVessel,
@@ -333,6 +333,7 @@ function arcadeSnapshot(gs: GameState, v: Vessel | null, myId: string, clock: nu
     leaderId: lootLeaderId(gs),
     brake,
     speed: ship ? Math.hypot(ship.vel.x, ship.vel.y) : 0,
+    customCost: me?.lootDesign?.length ? lootShipCost('custom', me) : null,
   }
 }
 
@@ -1507,6 +1508,7 @@ export default function FlightScreen({ onBuilder }: Props) {
           input={arcadeInput}
           onCmd={hudCmd}
           onBrake={() => { arcadeBrake.current = !arcadeBrake.current }}
+          onBuilder={onBuilder}
           onLeave={() => { resetViewCache(); leaveMpRoom(false) }}
         />
       )}

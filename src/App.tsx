@@ -4,7 +4,7 @@ import { effectiveIncomeDt, tickBasesOnly, totalPassiveIncomePerMin } from './fl
 import { enterMpMode, exitMpMode, useMultiplayer } from './flight/mpClient'
 import { resetViewCache } from './render/renderer'
 import AuthScreen from './components/AuthScreen'
-import BuilderScreen from './components/BuilderScreen'
+import ArcadeBuilder from './components/ArcadeBuilder'
 import MultiplayerLobby from './components/MultiplayerLobby'
 import MenuHangarCanvas from './components/MenuHangarCanvas'
 import { bump, clearOfflineGain, initAuth, logoutAccount, resetGame, saveGame, setIdleWarp, sim, useAuthState, useGame } from './game/store'
@@ -87,7 +87,7 @@ function App() {
   }
 
   if (screen === 'assembly') {
-    return <BuilderScreen onBack={() => setScreen('home')} onFly={() => setScreen('flight')} />
+    return <ArcadeBuilder onBack={() => setScreen(mp.inMatch ? 'flight' : 'home')} onFly={() => setScreen('flight')} />
   }
 
   if (screen === 'flight' || mp.inMatch) {

@@ -391,7 +391,7 @@ describe('Arcade kontrol, yeniden doğma, hangar ve lider ödülü', () => {
     const now = findLootShip(sim.gs, 'p1')!
     expect(now.id).not.toBe(old.id)
     expect(sim.gs.vessels.includes(old)).toBe(false)
-    expect(now.parts.some((p) => p.def === 'gun-plasma')).toBe(true)
+    expect(now.parts.some((p) => p.def === 'gun-missile')).toBe(true)
     expect(sim.gs.mp!.players.p1!.money).toBeLessThan(money)
     expect(sim.gs.mp!.players.p1!.lootShip).toBe('bruiser')
     arcade.on = false
@@ -464,5 +464,69 @@ describe('Otomatik fren ve dönme ataleti', () => {
     expect(I2).toBeGreaterThan(I0 * 1.5)
     expect(light).toBeLessThan(3)
     expect(heavy).toBeGreaterThan(light * 1.3)
+  })
+})
+
+describe('Sade arcade montajı', () => {
+  it('hazır gemiler yalnızca 14 arcade parçasından oluşur; her parçanın açıklaması var', async () => {
+    const { ARCADE_PART_IDS, ARCADE_PART_INFO } = await import('../game/data')
+    const ids = new Set<string>(ARCADE_PART_IDS)
+    expect(ids.size).toBe(14)
+    for (const id of ids) expect(ARCADE_PART_INFO[id]?.role, id).toBeTruthy()
+    const weapons = [...ids].filter((id) => partDef(id).weapon)
+    // Silahlar birbirinden farklı çalışır (aynı türden iki silah yok)
+    expect(new Set(weapons.map((id) => partDef(id).weapon!.kind)).size).toBe(weapons.length)
+    expect(ids.has('solar')).toBe(false)
+    for (const pr of LOOT_PRESETS) for (const p of pr.design) expect(ids.has(p.def), `${pr.id}: ${p.def}`).toBe(true)
+  })
+
+  it('parça ancak gemiye değerek eklenir (havada asılı parça yok)', async () => {
+    const { touchesParts } = await import('../game/vessel')
+    const base: PartInst[] = [{ def: 'capsule', x: 6, y: 5 }]
+    expect(touchesParts(base, partDef('gun-vulcan'), 5, 5)).toBe(true)
+    expect(touchesParts(base, partDef('gun-vulcan'), 3, 5)).toBe(false)
+    expect(touchesParts(base, partDef('gun-vulcan'), 5, 3)).toBe(false)
+  })
+
+  it('montajdaki tasarım "kendi gemin" olur: üste yakınken hemen gelir, sonra yeniden doğuşta kullanılır', () => {
+    const sim = makeLootSim()
+    const old = launch(sim, 'p1')
+    const design: PartInst[] = [
+      { def: 'capsule', x: 6, y: 5 },
+      { def: 'gun-laser', x: 5, y: 5 },
+      { def: 'rtg', x: 8, y: 5 },
+      { def: 'cargo', x: 6, y: 7 },
+      { def: 'tank-m', x: 6, y: 9 },
+      { def: 'hawk', x: 6, y: 11 },
+    ]
+    expect(dispatchCommand(sim, { type: 'useLootDesign', design }, 'p1').error).toBeUndefined()
+    const now = findLootShip(sim.gs, 'p1')!
+    expect(now.id).not.toBe(old.id)
+    expect(now.parts.some((p) => p.def === 'gun-laser')).toBe(true)
+    expect(sim.gs.mp!.players.p1!.lootShip).toBe('custom')
+    // Kopuk parçalı tasarım reddedilir
+    const bad = [...design, { def: 'gun-vulcan', x: 1, y: 1 }]
+    expect(dispatchCommand(sim, { type: 'useLootDesign', design: bad }, 'p1').error).toBeTruthy()
+    arcade.on = false
+  })
+
+  it('manevra iticisi dönüşü hızlandırır', () => {
+    const turn = (withRcs: boolean) => {
+      const sim = makeLootSim()
+      // Ağır gemide (Yıkıcı) dönüş torkla sınırlıdır; iki manevra iticisi ekle/ekleme.
+      const d = [...LOOT_PRESETS[2]!.design, ...(withRcs ? [{ def: 'rcs', x: 5, y: 11 }, { def: 'rcs', x: 8, y: 11 }] : [])]
+      dispatchCommand(sim, { type: 'launch', design: d.map((p) => ({ ...p })), designCargo: {} }, 'p1')
+      const v = findLootShip(sim.gs, 'p1')!
+      v.angle = 0
+      for (let i = 0; i < 200; i += 1) {
+        stepWorld(sim, 0.05, new Map([['p1', { rotate: 0, tx: 0, ty: 0, move: { x: -1, y: 0.001 } }]]))
+        if (Math.cos(v.angle - Math.PI) > 0.98) return i
+      }
+      return 999
+    }
+    const a = turn(true)
+    const b = turn(false)
+    arcade.on = false
+    expect(a).toBeLessThan(b)
   })
 })
